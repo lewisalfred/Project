@@ -9,7 +9,7 @@ import { TokenGuard } from '../components/token';
 const Dashboard = () => {
   return (
     <TokenGuard>
-      <div style={{ background: '#e3f6fd', minHeight: '100vh', width: '100vw' }}>
+      <div style={{ background: '#f5f5f5', minHeight: '100vh', width: '100vw' }}>
         <Sidebar />
         <div style={{ marginLeft: 220, minHeight: '100vh' }}>
           <TopBar />

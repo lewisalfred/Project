@@ -33,7 +33,7 @@ const StatCards = () => {
     <div style={{
       display: 'flex',
       gap: 32,
-      padding: '32px 0 0 40px',
+      padding: '32px 0 0 80px',
       flexWrap: 'wrap',
       justifyContent: 'flex-start',
     }}>
@@ -58,9 +58,9 @@ const StatCards = () => {
         <div style={{ color: '#222', fontWeight: 600, fontSize: 16, marginTop: 8 }}>Visitors</div>
       </div>
       <div style={{
-        background: '#FFFDD0',
+        background: 'linear-gradient(135deg, #d4af37 0%, #f4d03f 100%)',
         borderRadius: 18,
-        boxShadow: '0 2px 12px #0001',
+        boxShadow: '0 2px 12px rgba(30, 60, 114, 0.2)',
         padding: '28px 32px',
         minWidth: 170,
         minHeight: 110,
@@ -71,7 +71,7 @@ const StatCards = () => {
         flex: 1,
         maxWidth: 220
       }}>
-        <div style={{ color: '#1877F2', fontWeight: 700, fontSize: 32 }}>
+        <div style={{ color: '#1e3c72', fontWeight: 700, fontSize: 32 }}>
           {loading ? '...' : monthCount}
         </div>
         <div style={{ color: '#bdbdbd', fontSize: 15, fontWeight: 500 }}>This Month</div>

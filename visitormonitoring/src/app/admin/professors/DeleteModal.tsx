@@ -21,7 +21,7 @@ const DeleteModal: React.FC<DeleteModalProps> = ({ show, onClose, onDelete, load
       display: 'flex', alignItems: 'center', justifyContent: 'center',
     }}>
       <div style={{ background: '#fff', borderRadius: 16, padding: 32, minWidth: 320, boxShadow: '0 2px 16px #0002', textAlign: 'center' }}>
-        <div style={{ fontWeight: 700, fontSize: 18, marginBottom: 16 }}>Delete Staff</div>
+        <div style={{ fontWeight: 700, fontSize: 18, marginBottom: 16, color: '#1e3c72' }}>Delete Staff</div>
         <div style={{ color: '#444', marginBottom: 24 }}>Are you sure you want to delete <b>{professor.first_name} {professor.middle_name} {professor.last_name}</b>?</div>
         {error && <div style={{ color: 'red', marginBottom: 12 }}>{error}</div>}
         <div style={{ display: 'flex', gap: 16, justifyContent: 'center' }}>

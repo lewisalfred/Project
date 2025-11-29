@@ -28,13 +28,13 @@ const Sidebar = () => {
   return (
     <aside style={{
       width: 220,
-      background: '#e3f6fd',
+      background: '#1e3c72',
       minHeight: '100vh',
       padding: '32px 0 0 0',
       display: 'flex',
       flexDirection: 'column',
       alignItems: 'center',
-      borderRight: '1px solid #dbeafe',
+      borderRight: '1px solid #2a5298',
       position: 'fixed',
       left: 0,
       top: 0,
@@ -42,7 +42,7 @@ const Sidebar = () => {
     }}>
       <div style={{ display: 'flex', alignItems: 'center', marginBottom: 40 }}>
         <Image src="/backgrounds/passlogo.png" alt="GrandPass Logo" width={40} height={40} />
-        <span style={{ fontWeight: 700, fontSize: 22, color: '#22577A', marginLeft: 10 }}>GrandPass</span>
+        <span style={{ fontWeight: 700, fontSize: 22, color: '#f4d03f', marginLeft: 10 }}>GrandPass</span>
       </div>
       <nav style={{ width: '100%' }}>
         <ul style={{ listStyle: 'none', padding: 0, width: '100%' }}>
@@ -60,8 +60,8 @@ const Sidebar = () => {
                     display: 'block',
                     padding: '10px 24px',
                     borderRadius: 8,
-                    background: isActive ? '#fff' : 'none',
-                    color: isActive ? '#22577A' : '#555',
+                    background: isActive ? '#d4af37' : 'none',
+                    color: isActive ? '#1e3c72' : '#e0e0e0',
                     fontWeight: isActive ? 700 : 500,
                     textDecoration: 'none',
                     fontSize: 15

@@ -19,7 +19,7 @@ const EditModal: React.FC<EditModalProps> = ({ show, onClose, onUpdate, officeNa
     <div className="modal fade show" style={{ display: 'block', background: 'rgba(0,0,0,0.3)' }} tabIndex={-1}>
       <div className="modal-dialog modal-dialog-centered">
         <div className="modal-content">
-          <div className="modal-header">
+          <div className="modal-header" style={{ background: '#1e3c72', color: '#fff' }}>
             <h5 className="modal-title">Edit Office</h5>
             <button type="button" className="btn-close" onClick={onClose}></button>
           </div>

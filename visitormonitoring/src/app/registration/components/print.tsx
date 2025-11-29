@@ -2,6 +2,7 @@
 import React from 'react'
 import { useSearchParams } from 'next/navigation'
 import { QRCodeSVG } from 'qrcode.react'
+import { supabase } from '@/lib/supabase';
 
 // PrintLayout for a thermal receipt printer
 // Props: expects children or receipt data as props
@@ -18,37 +19,57 @@ const PrintLayout = () => {
       setLoading(false)
       return
     }
-    fetch(`https://gleesome-feracious-noelia.ngrok-free.dev/api/visitorsdata/${encodeURIComponent(visitorID)}`, {
-      headers: {
-        'Accept': 'application/json',
-        'ngrok-skip-browser-warning': 'true',
-      },
-    })
-      .then(async res => {
-        if (!res.ok) {
-          const text = await res.text()
-          let msg = 'Failed to fetch visitor data.'
-          try {
-            const err = JSON.parse(text)
-            msg = err.message || msg
-          } catch {}
-          throw new Error(msg)
-        }
-        return res.json()
-      })
-      .then(data => {
-        if (data && data.visitorsID) {
-          setVisitor(data)
-          setError('')
+
+    const fetchVisitor = async () => {
+      try {
+        const { data, error } = await supabase
+          .from('visitorsdata')
+          .select('*')
+          .eq('visitors_id', visitorID)
+          .single();
+
+        if (error) throw error;
+
+        if (data) {
+          console.log('Visitor data received:', { 
+            visitors_id: data.visitors_id, 
+            id_image: data.id_image
+          });
+
+          // If id_image contains a filename (not a data URL), get public URL from storage
+          if (data.id_image && typeof data.id_image === 'string' && !data.id_image.startsWith('data:') && !data.id_image.startsWith('http')) {
+            try {
+              console.log('Getting public URL for image:', data.id_image);
+              const { data: { publicUrl } } = supabase.storage
+                .from('visitor-ids')
+                .getPublicUrl(data.id_image);
+              
+              if (publicUrl) {
+                console.log('Public URL generated:', publicUrl);
+                data.id_image = publicUrl;
+              }
+            } catch (storageError) {
+              console.error('Error getting image public URL:', storageError);
+              data.id_image = null;
+            }
+          }
+          
+          
+          setVisitor(data);
+          setError('');
+          setLoading(false);
         } else {
-          setError('Visitor not found.')
+          setError('Visitor not found.');
+          setLoading(false);
         }
-        setLoading(false)
-      })
-      .catch((err) => {
-        setError(err.message || 'Failed to fetch visitor data.')
-        setLoading(false)
-      })
+      } catch (err: any) {
+        setError(err?.message || 'Failed to fetch visitor data.');
+        console.error('Fetch error:', err);
+        setLoading(false);
+      }
+    };
+
+    fetchVisitor();
   }, [visitorID])
 
   // Trigger print when visitor data is loaded and no error
@@ -81,19 +102,40 @@ const PrintLayout = () => {
       }}
     >
       {/* Header */}
-      <div style={{ textAlign: 'center', marginBottom: '8px' }}>
-        <strong style={{ fontSize: '14px' }}>Visitor Pass</strong>
-        <div style={{ fontSize: '10px' }}>Thank you for visiting!</div>
+      <div style={{ textAlign: 'center', marginBottom: '12px', borderBottom: '2px solid #000', paddingBottom: '8px' }}>
+        <strong style={{ fontSize: '16px', display: 'block', marginBottom: '4px' }}>VISITOR PASS</strong>
+        <div style={{ fontSize: '10px', color: '#666' }}>Welcome to Our Institution</div>
       </div>
+      <hr style={{ border: 'none', borderTop: '1px dashed #000', margin: '8px 0' }} />
+      {/* ID Image */}
+      {visitor.id_image && (
+        <div style={{ textAlign: 'center', marginBottom: '8px' }}>
+          <img 
+            src={visitor.id_image} 
+            alt="Visitor ID" 
+            style={{ maxWidth: '100%', maxHeight: '100px', border: '1px solid #000', display: 'block' }} 
+            onError={(e) => {
+              console.error('Image failed to load');
+              console.error('Image src length:', visitor.id_image?.length);
+              console.error('Image src starts with:', visitor.id_image?.substring(0, 50));
+              console.error('Full error event:', e);
+              e.currentTarget.style.display = 'none';
+            }}
+            onLoad={() => {
+              console.log('Image loaded successfully');
+            }}
+          />
+        </div>
+      )}
       <hr style={{ border: 'none', borderTop: '1px dashed #000', margin: '8px 0' }} />
       {/* QR Code */}
       <div style={{ textAlign: 'center', marginBottom: 8 }}>
-        <QRCodeSVG value={visitor.visitorsID} size={70} />
+        <QRCodeSVG value={visitor.visitors_id} size={70} />
       </div>
       {/* Content */}
       <div>
         <div>
-          Visitor ID: <strong>{visitor.visitorsID}</strong>
+          Visitor ID: <strong>{visitor.visitors_id}</strong>
         </div>
         <div>
           Name: {visitor.first_name} {visitor.middle_name} {visitor.last_name}

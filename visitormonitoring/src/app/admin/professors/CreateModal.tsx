@@ -67,8 +67,8 @@ const CreateModal: React.FC<CreateModalProps> = ({ show, onClose, onSuccess, dep
     <div className="modal fade show" style={{ display: 'block', background: 'rgba(0,0,0,0.3)' }} tabIndex={-1}>
       <div className="modal-dialog modal-dialog-centered" style={{ maxWidth: '520px', width: '100%' }}>
         <div className="modal-content" style={{ borderRadius: 18, boxShadow: '0 4px 32px #0002' }}>
-          <div className="modal-header" style={{ borderBottom: '1px solid #e3f6fd', padding: '1.25rem 2rem 1.25rem 2rem' }}>
-            <h5 className="modal-title" style={{ fontWeight: 700, color: '#22577A' }}>Create Professor</h5>
+          <div className="modal-header" style={{ borderBottom: '1px solid #e0e0e0', padding: '1.25rem 2rem 1.25rem 2rem', background: '#1e3c72' }}>
+            <h5 className="modal-title" style={{ fontWeight: 700, color: '#f4d03f' }}>Create Professor</h5>
             <button type="button" className="btn-close" onClick={() => { setForm({ ...initialForm }); setSubmitError(''); onClose(); }}></button>
           </div>
           <form onSubmit={handleSubmit}>
@@ -119,8 +119,8 @@ const CreateModal: React.FC<CreateModalProps> = ({ show, onClose, onSuccess, dep
               </div>
               {submitError && <div className="alert alert-danger py-1 my-2">{submitError}</div>}
             </div>
-            <div className="modal-footer" style={{ borderTop: '1px solid #e3f6fd', padding: '1rem 2rem' }}>
-              <button type="submit" className="btn btn-success" disabled={submitLoading} style={{ minWidth: 110 }}>
+            <div className="modal-footer" style={{ borderTop: '1px solid #e0e0e0', padding: '1rem 2rem' }}>
+              <button type="submit" className="btn fw-bold" disabled={submitLoading} style={{ minWidth: 110, background: 'linear-gradient(135deg, #d4af37 0%, #f4d03f 100%)', color: '#1e3c72' }}>
                 {submitLoading ? 'Saving...' : 'Submit'}
               </button>
               <button type="button" className="btn btn-secondary" onClick={() => { setForm({ ...initialForm }); setSubmitError(''); onClose(); }}>Cancel</button>

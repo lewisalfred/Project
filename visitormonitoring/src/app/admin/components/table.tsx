@@ -3,6 +3,7 @@ import React, { useEffect, useState, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import * as XLSX from 'xlsx';
 import { QRCodeSVG } from 'qrcode.react';
+import { supabase } from '@/lib/supabase';
 
 interface Visitor {
   visitorsID: string;
@@ -34,39 +35,22 @@ const Table = () => {
   const router = useRouter();
   const tableRef = useRef<HTMLTableElement>(null);
 
-  // Fetch today's and this month's visitors count for summary cards
-  const [todayCount, setTodayCount] = useState<number>(0);
-  const [monthCount, setMonthCount] = useState<number>(0);
-  const [summaryLoading, setSummaryLoading] = useState(true);
-  useEffect(() => {
-    const todayStr = new Date().toISOString().slice(0, 10);
-    const monthStartStr = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().slice(0, 10);
-    const monthEndStr = new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).toISOString().slice(0, 10);
-    Promise.all([
-      fetch(`https://gleesome-feracious-noelia.ngrok-free.dev/api/visitors?createdAt=${todayStr}`, {
-        headers: {
-          'Accept': 'application/json',
-          'ngrok-skip-browser-warning': 'true',
-        },
-      }).then(res => res.json()),
-      fetch(`https://gleesome-feracious-noelia.ngrok-free.dev/api/visitors?startDate=${monthStartStr}&endDate=${monthEndStr}`, {
-        headers: {
-          'Accept': 'application/json',
-          'ngrok-skip-browser-warning': 'true',
-        },
-      }).then(res => res.json())
-    ]).then(([todayData, monthData]) => {
-      setTodayCount(Array.isArray(todayData) ? todayData.length : 0);
-      setMonthCount(Array.isArray(monthData) ? monthData.length : 0);
-      setSummaryLoading(false);
-    }).catch(() => setSummaryLoading(false));
-  }, []);
+  // Helper to get Manila date string in yyyy-mm-dd
+  function getManilaDateString(date: Date) {
+    return date.toLocaleString('en-CA', { timeZone: 'Asia/Manila', year: 'numeric', month: '2-digit', day: '2-digit' }).slice(0, 10);
+  }
 
-  // Helper to get today's date in yyyy-mm-dd
-  const todayStr = new Date().toISOString().slice(0, 10);
-  // Helper to get first and last day of this month
-  const monthStartStr = new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().slice(0, 10);
-  const monthEndStr = new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).toISOString().slice(0, 10);
+  // Helper to get start/end of Manila day in UTC ISO string
+  function getManilaDayRange(date: Date) {
+    const manila = new Date(date.toLocaleString('en-US', { timeZone: 'Asia/Manila' }));
+    manila.setHours(0, 0, 0, 0);
+    const start = new Date(manila.getTime() - (manila.getTimezoneOffset() * 60000));
+    const end = new Date(start.getTime() + 24 * 60 * 60 * 1000 - 1);
+    return {
+      start: start.toISOString(),
+      end: end.toISOString(),
+    };
+  }
 
   // Helper to format time as AM/PM
   function formatTime(timeStr: string | null) {
@@ -81,23 +65,6 @@ const Table = () => {
     return `${hour}:${minute} ${ampm}`;
   }
 
-  // Helper to get Manila date string in yyyy-mm-dd
-  function getManilaDateString(date: Date) {
-    return date.toLocaleString('en-CA', { timeZone: 'Asia/Manila', year: 'numeric', month: '2-digit', day: '2-digit' }).slice(0, 10);
-  }
-  // Helper to get start/end of Manila day in UTC ISO string
-  function getManilaDayRange(date: Date) {
-    // Get Manila midnight
-    const manila = new Date(date.toLocaleString('en-US', { timeZone: 'Asia/Manila' }));
-    manila.setHours(0, 0, 0, 0);
-    const start = new Date(manila.getTime() - (manila.getTimezoneOffset() * 60000));
-    const end = new Date(start.getTime() + 24 * 60 * 60 * 1000 - 1);
-    return {
-      start: start.toISOString(),
-      end: end.toISOString(),
-    };
-  }
-
   // Manila date helpers
   const todayManila = new Date(new Date().toLocaleString('en-US', { timeZone: 'Asia/Manila' }));
   const todayManilaStr = getManilaDateString(todayManila);
@@ -107,53 +74,105 @@ const Table = () => {
   const monthEndManilaStr = getManilaDateString(monthEndManila);
 
   useEffect(() => {
-    let url = 'https://gleesome-feracious-noelia.ngrok-free.dev/api/visitors';
-    if (filter === 'today') {
-      url += `?startDate=${getManilaDayRange(todayManila).start}&endDate=${getManilaDayRange(todayManila).end}`;
-    } else if (filter === 'month') {
-      url += `?startDate=${getManilaDayRange(monthStartManila).start}&endDate=${getManilaDayRange(monthEndManila).end}`;
-    } else if (filter === 'range') {
-      if (dateFrom && dateTo) {
-        // Use Manila time for range
-        const from = new Date(dateFrom + 'T00:00:00');
-        const to = new Date(dateTo + 'T00:00:00');
-        url += `?startDate=${getManilaDayRange(from).start}&endDate=${getManilaDayRange(to).end}`;
-      } else {
-        return; // Don't fetch if dates are missing
+    const fetchVisitors = async () => {
+      try {
+        setLoading(true);
+        setError(null);
+        
+        // Start with logs query
+        let logsQuery = supabase
+          .from('visitorslog')
+          .select('id, visitors_id, time_in, time_out, created_at')
+          .order('created_at', { ascending: false });
+
+        // Apply date filters
+        if (filter === 'today') {
+          const dayStart = getManilaDayRange(todayManila).start;
+          const dayEnd = getManilaDayRange(todayManila).end;
+          logsQuery = logsQuery
+            .gte('created_at', dayStart)
+            .lte('created_at', dayEnd);
+        } else if (filter === 'month') {
+          const monthStart = getManilaDayRange(monthStartManila).start;
+          const monthEnd = getManilaDayRange(monthEndManila).end;
+          logsQuery = logsQuery
+            .gte('created_at', monthStart)
+            .lte('created_at', monthEnd);
+        } else if (filter === 'range' && dateFrom && dateTo) {
+          const from = new Date(dateFrom + 'T00:00:00');
+          const to = new Date(dateTo + 'T23:59:59');
+          const rangeStart = getManilaDayRange(from).start;
+          const rangeEnd = getManilaDayRange(to).end;
+          logsQuery = logsQuery
+            .gte('created_at', rangeStart)
+            .lte('created_at', rangeEnd);
+        }
+
+        const { data: logsData, error: logsError } = await logsQuery;
+
+        if (logsError) {
+          console.error('Supabase logs error:', logsError);
+          throw logsError;
+        }
+
+        if (!logsData || logsData.length === 0) {
+          setData([]);
+          return;
+        }
+
+        // Get unique visitor IDs
+        const visitorIds = [...new Set(logsData.map((log: any) => log.visitors_id))];
+
+        // Fetch visitor data for these IDs
+        const { data: visitorsData, error: visitorsError } = await supabase
+          .from('visitorsdata')
+          .select('visitors_id, first_name, middle_name, last_name, purpose_of_visit, faculty_to_visit')
+          .in('visitors_id', visitorIds);
+
+        if (visitorsError) {
+          console.error('Supabase visitors error:', visitorsError);
+          throw visitorsError;
+        }
+
+        // Create a map for quick lookup
+        const visitorsMap = new Map();
+        (visitorsData || []).forEach((visitor: any) => {
+          visitorsMap.set(visitor.visitors_id, visitor);
+        });
+
+        // Transform data to match interface
+        const transformedData: Visitor[] = (logsData || []).map((log: any) => {
+          const visitor = visitorsMap.get(log.visitors_id) || {};
+          return {
+            visitorsID: log.visitors_id,
+            first_name: visitor.first_name || '',
+            middle_name: visitor.middle_name || '',
+            last_name: visitor.last_name || '',
+            purpose: visitor.purpose_of_visit || '',
+            faculty_to_visit: visitor.faculty_to_visit || [],
+            logid: log.id,
+            timeIn: log.time_in,
+            timeOut: log.time_out,
+            logCreatedAt: log.created_at,
+          };
+        });
+
+        setData(transformedData);
+      } catch (err: any) {
+        const errorMsg = err?.message || JSON.stringify(err) || 'Failed to fetch visitors';
+        setError(errorMsg);
+        console.error('Fetch error:', errorMsg);
+      } finally {
+        setLoading(false);
       }
+    };
+
+    if (filter === 'range' && (!dateFrom || !dateTo)) {
+      return; // Don't fetch if dates are missing
     }
-    setLoading(true);
-    setError(null);
-    fetch(url, {
-      headers: {
-        'Accept': 'application/json',
-        'ngrok-skip-browser-warning': 'true',
-      },
-    })
-      .then(async res => {
-        const text = await res.text();
-        if (!res.ok) {
-          throw new Error('Failed to fetch: ' + text);
-        }
-        // Check if response is HTML (ngrok error page or similar)
-        if (text.trim().startsWith('<!DOCTYPE html>')) {
-          throw new Error('Received HTML instead of JSON. The backend may be down or the URL is incorrect.');
-        }
-        try {
-          const json = JSON.parse(text);
-          return json;
-        } catch (e) {
-          console.error('Non-JSON response:', text);
-          throw new Error('Response is not valid JSON: ' + text);
-        }
-      })
-      .then(setData)
-      .catch(err => {
-        setError(err.message);
-        console.error('Fetch error:', err);
-      })
-      .finally(() => setLoading(false));
-  }, [filter, todayStr, monthStartStr, monthEndStr, rangeFetchTrigger]);
+
+    fetchVisitors();
+  }, [filter, dateFrom, dateTo, rangeFetchTrigger]);
 
   const handleRangeClick = () => {
     setPendingDateFrom(dateFrom);
@@ -241,13 +260,13 @@ const Table = () => {
   });
 
   return (
-    <div style={{ padding: '0', background: 'none' }}>
+    <div style={{ padding: '0', background: 'none', width: '100%' }}>
       <div style={{
         background: '#fff',
         borderRadius: 22,
         boxShadow: '0 2px 16px #0001',
-        maxWidth: 1200,
-        margin: '32px auto',
+        width: 'calc(100% - 100px)',
+        margin: '32px 40px',
         padding: '0 0 24px 0',
         border: 'none',
         textAlign: 'left',
@@ -260,24 +279,34 @@ const Table = () => {
           fontSize: 22,
           color: '#222',
           textAlign: 'left',
-          justifyContent: 'flex-start'
+          justifyContent: 'space-between'
         }}>
-          <span style={{ marginRight: 12 }}>Visitation history</span>
-          <i className="bi bi-graph-up" style={{ color: '#22577A', fontSize: 20 }}></i>
+          <div style={{ display: 'flex', alignItems: 'center' }}>
+            <span style={{ marginRight: 12 }}>Visitation history</span>
+            <i className="bi bi-graph-up" style={{ color: '#f4d03f', fontSize: 20 }}></i>
+          </div>
+          <input
+            type="text"
+            className="form-control"
+            style={{ maxWidth: 260, borderRadius: 8, border: '1px solid #d4af37', fontSize: 15 }}
+            placeholder="Search visitor name..."
+            value={search}
+            onChange={e => setSearch(e.target.value)}
+          />
         </div>
         {/* Filter and Export Buttons */}
         <div style={{ display: 'flex', alignItems: 'center', gap: 12, padding: '16px 32px 0 32px', justifyContent: 'flex-start' }}>
-          <button className="btn" style={{ background: '#e3f6fd', color: '#22577A', fontWeight: 600, border: 'none', borderRadius: 8, padding: '8px 20px', boxShadow: '0 1px 4px #0001' }} onClick={() => setFilter('today')}>Today</button>
-          <button className="btn" style={{ background: '#e3f6fd', color: '#22577A', fontWeight: 600, border: 'none', borderRadius: 8, padding: '8px 20px', boxShadow: '0 1px 4px #0001' }} onClick={() => setFilter('month')}>Monthly</button>
-          <button className="btn" style={{ background: '#e3f6fd', color: '#22577A', fontWeight: 600, border: 'none', borderRadius: 8, padding: '8px 20px', boxShadow: '0 1px 4px #0001' }} onClick={handleRangeClick}>Date Range</button>
-          <button className="btn" style={{ background: '#e3f6fd', color: '#22577A', fontWeight: 600, border: 'none', borderRadius: 8, padding: '8px 20px', boxShadow: '0 1px 4px #0001' }} onClick={handleExportExcel}><i className="bi bi-file-earmark-excel me-1"></i>Export Excel</button>
-          <button className="btn" style={{ background: '#e3f6fd', color: '#22577A', fontWeight: 600, border: 'none', borderRadius: 8, padding: '8px 20px', boxShadow: '0 1px 4px #0001' }} onClick={handleExportPDF}><i className="bi bi-file-earmark-pdf me-1"></i>Export PDF</button>
-          <button className="btn" style={{ background: '#e3f6fd', color: '#22577A', fontWeight: 600, border: 'none', borderRadius: 8, padding: '8px 20px', boxShadow: '0 1px 4px #0001' }} onClick={() => {
+          <button className="btn" style={{ background: '#2a5298', color: '#fff', fontWeight: 600, border: 'none', borderRadius: 8, padding: '8px 20px', boxShadow: '0 1px 4px #0001' }} onClick={() => setFilter('today')}>Today</button>
+          <button className="btn" style={{ background: '#2a5298', color: '#fff', fontWeight: 600, border: 'none', borderRadius: 8, padding: '8px 20px', boxShadow: '0 1px 4px #0001' }} onClick={() => setFilter('month')}>Monthly</button>
+          <button className="btn" style={{ background: '#2a5298', color: '#fff', fontWeight: 600, border: 'none', borderRadius: 8, padding: '8px 20px', boxShadow: '0 1px 4px #0001' }} onClick={handleRangeClick}>Date Range</button>
+          <button className="btn" style={{ background: '#2a5298', color: '#fff', fontWeight: 600, border: 'none', borderRadius: 8, padding: '8px 20px', boxShadow: '0 1px 4px #0001' }} onClick={handleExportExcel}><i className="bi bi-file-earmark-excel me-1"></i>Export Excel</button>
+          <button className="btn" style={{ background: '#2a5298', color: '#fff', fontWeight: 600, border: 'none', borderRadius: 8, padding: '8px 20px', boxShadow: '0 1px 4px #0001' }} onClick={handleExportPDF}><i className="bi bi-file-earmark-pdf me-1"></i>Export PDF</button>
+          <button className="btn" style={{ background: '#2a5298', color: '#fff', fontWeight: 600, border: 'none', borderRadius: 8, padding: '8px 20px', boxShadow: '0 1px 4px #0001' }} onClick={() => {
             const printContents = tableRef.current?.outerHTML;
             const printWindow = window.open('', '', 'height=600,width=900');
             if (printWindow && printContents) {
               printWindow.document.write('<html><head><title>Print Table</title>');
-              printWindow.document.write('<style>body{font-family:sans-serif;}table{width:100%;border-collapse:collapse;}th,td{padding:8px 6px;border:1px solid #eee;text-align:left;}th{background:#e3f6fd;}</style>');
+              printWindow.document.write('<style>body{font-family:sans-serif;}table{width:100%;border-collapse:collapse;}th,td{padding:8px 6px;border:1px solid #eee;text-align:left;}th{background:#f4d03f; color:#1e3c72; font-weight:bold;}</style>');
               printWindow.document.write('</head><body>');
               printWindow.document.write(printContents);
               printWindow.document.write('</body></html>');
@@ -293,17 +322,6 @@ const Table = () => {
           {error && <div className="alert alert-danger text-center">{error}</div>}
           {!loading && !error && (
             <div style={{ overflowX: 'auto' }}>
-              {/* Search Bar */}
-              <div style={{ padding: '12px 0 8px 0', display: 'flex', justifyContent: 'flex-end' }}>
-                <input
-                  type="text"
-                  className="form-control"
-                  style={{ maxWidth: 260, borderRadius: 8, border: '1px solid #e3f6fd', fontSize: 15 }}
-                  placeholder="Search visitor name..."
-                  value={search}
-                  onChange={e => setSearch(e.target.value)}
-                />
-              </div>
               <div style={{ maxHeight: 350, overflowY: 'auto', borderRadius: 12 }}>
                 <table ref={tableRef} style={{ width: '100%', borderCollapse: 'separate', borderSpacing: 0, background: 'none' }}>
                   <thead>
@@ -323,19 +341,29 @@ const Table = () => {
                       <tr key={row.logid} style={{ borderBottom: '1px solid #f0f0f0', transition: 'background 0.2s', background: 'none', textAlign: 'left' }}>
                         <td style={{ padding: '14px 8px', color: '#bdbdbd', fontWeight: 500, textAlign: 'left' }}>{row.visitorsID}</td>
                         <td style={{ padding: '14px 8px', color: '#222', fontWeight: 500, whiteSpace: 'nowrap', textAlign: 'left' }}>
-                          <i className="bi bi-people" style={{ color: '#22577A', marginRight: 8 }}></i>
+                          <i className="bi bi-people" style={{ color: '#f4d03f', marginRight: 8 }}></i>
                           {`${row.first_name} ${row.middle_name} ${row.last_name}`.replace(/  +/g, ' ').trim()}
                         </td>
                         <td style={{ padding: '14px 8px', color: '#bdbdbd', fontWeight: 500, textAlign: 'left' }}>{(row as any).purpose_of_visit ?? row.purpose ?? ''}</td>
-                        <td style={{ padding: '14px 8px', color: '#bdbdbd', fontWeight: 500, textAlign: 'left' }}>{Array.isArray(row.faculty_to_visit)
-                          ? row.faculty_to_visit.map((f: any) =>
-                              f && typeof f === 'object'
-                                ? `${f.office}${f.professor ? ': ' + f.professor : ''}`
-                                : f
-                            ).map((item: string, idx: number, arr: string[]) => (
-                              <div key={idx}>{item}</div>
-                            ))
-                          : row.faculty_to_visit}
+                        <td style={{ padding: '14px 8px', color: '#bdbdbd', fontWeight: 500, textAlign: 'left' }}>
+                          {Array.isArray(row.faculty_to_visit)
+                            ? row.faculty_to_visit
+                                .map((f: any) => {
+                                  if (typeof f === 'string') {
+                                    try {
+                                      const parsed = JSON.parse(f);
+                                      return `${parsed.office}${parsed.professor ? ': ' + parsed.professor : ''}`;
+                                    } catch {
+                                      return f;
+                                    }
+                                  } else if (f && typeof f === 'object') {
+                                    return `${f.office}${f.professor ? ': ' + f.professor : ''}`;
+                                  }
+                                  return '';
+                                })
+                                .filter((item: string) => item)
+                                .join(', ')
+                            : row.faculty_to_visit}
                         </td>
                         <td style={{ padding: '14px 8px', color: '#bdbdbd', fontWeight: 500, textAlign: 'left' }}>{formatTime(row.timeIn)}</td>
                         <td style={{ padding: '14px 8px', color: '#bdbdbd', fontWeight: 500, textAlign: 'left' }}>{formatTime(row.timeOut)}</td>

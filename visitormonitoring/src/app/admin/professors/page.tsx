@@ -5,7 +5,7 @@ import ProfessorsTable from './table'
 
 const professorLayout = () => {
   return (
-    <div style={{ display: 'flex', minHeight: '100vh', background: '#e3f6fd' }}>
+    <div style={{ display: 'flex', minHeight: '100vh', background: '#f5f5f5' }}>
       <Sidebar />
       <div style={{ flex: 1, marginLeft: 220, minHeight: '100vh' }}>
         <TopBar />

@@ -4,11 +4,11 @@
 
 -- 1. Users Table (Admin/Staff Login)
 CREATE TABLE IF NOT EXISTS users (
-  id SERIAL PRIMARY KEY,
+  id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
   username VARCHAR(255) UNIQUE NOT NULL,
   email VARCHAR(255) UNIQUE NOT NULL,
-  password VARCHAR(255) NOT NULL,
-  token VARCHAR(255),
+  full_name VARCHAR(255),
+  role VARCHAR(50) DEFAULT 'admin',
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
@@ -16,7 +16,7 @@ CREATE TABLE IF NOT EXISTS users (
 -- Add indexes for faster lookups
 CREATE INDEX IF NOT EXISTS idx_users_username ON users(username);
 CREATE INDEX IF NOT EXISTS idx_users_email ON users(email);
-CREATE INDEX IF NOT EXISTS idx_users_token ON users(token);
+CREATE INDEX IF NOT EXISTS idx_users_role ON users(role);
 
 -- 2. Offices Table (Departments/Faculties)
 CREATE TABLE IF NOT EXISTS offices (
@@ -52,7 +52,7 @@ CREATE INDEX IF NOT EXISTS idx_professors_phone ON professors(phone);
 -- 4. Visitors Data Table (Visitor Information)
 CREATE TABLE IF NOT EXISTS visitorsdata (
   id SERIAL PRIMARY KEY,
-  visitorsID VARCHAR(255) UNIQUE NOT NULL,
+  visitors_id VARCHAR(255) UNIQUE NOT NULL,
   first_name VARCHAR(255),
   middle_name VARCHAR(255),
   last_name VARCHAR(255),
@@ -68,24 +68,24 @@ CREATE TABLE IF NOT EXISTS visitorsdata (
 );
 
 -- Add indexes for faster lookups
-CREATE INDEX IF NOT EXISTS idx_visitorsdata_visitorsID ON visitorsdata(visitorsID);
+CREATE INDEX IF NOT EXISTS idx_visitorsdata_visitors_id ON visitorsdata(visitors_id);
 CREATE INDEX IF NOT EXISTS idx_visitorsdata_created_at ON visitorsdata(created_at);
 CREATE INDEX IF NOT EXISTS idx_visitorsdata_phone ON visitorsdata(phone);
 
 -- 5. Visitors Log Table (Check-in/Check-out Tracking)
 CREATE TABLE IF NOT EXISTS visitorslog (
-  logid SERIAL PRIMARY KEY,
-  visitorsID VARCHAR(255) NOT NULL REFERENCES visitorsdata(visitorsID) ON DELETE CASCADE,
-  timeIn TIME,
-  timeOut TIME,
+  id SERIAL PRIMARY KEY,
+  visitors_id VARCHAR(255) NOT NULL REFERENCES visitorsdata(visitors_id) ON DELETE CASCADE,
+  time_in TIME,
+  time_out TIME,
   created_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP,
   updated_at TIMESTAMP DEFAULT CURRENT_TIMESTAMP
 );
 
 -- Add indexes for faster lookups and joins
-CREATE INDEX IF NOT EXISTS idx_visitorslog_visitorsID ON visitorslog(visitorsID);
+CREATE INDEX IF NOT EXISTS idx_visitorslog_visitors_id ON visitorslog(visitors_id);
 CREATE INDEX IF NOT EXISTS idx_visitorslog_created_at ON visitorslog(created_at);
-CREATE INDEX IF NOT EXISTS idx_visitorslog_timein_timeout ON visitorslog(timeIn, timeOut);
+CREATE INDEX IF NOT EXISTS idx_visitorslog_time_in_out ON visitorslog(time_in, time_out);
 
 -- ============================================================
 -- OPTIONAL: Enable Row Level Security (RLS) for Security
@@ -118,27 +118,27 @@ CREATE INDEX IF NOT EXISTS idx_visitorslog_timein_timeout ON visitorslog(timeIn,
 CREATE OR REPLACE VIEW visitor_check_ins AS
 SELECT 
   vd.id,
-  vd.visitorsID,
+  vd.visitors_id,
   vd.first_name,
   vd.middle_name,
   vd.last_name,
   vd.phone,
   vd.purpose_of_visit,
   vd.faculty_to_visit,
-  vl.logid,
-  vl.timeIn,
-  vl.timeOut,
+  vl.id as logid,
+  vl.time_in,
+  vl.time_out,
   vl.created_at as check_in_date
 FROM visitorsdata vd
-LEFT JOIN visitorslog vl ON vd.visitorsID = vl.visitorsID
+LEFT JOIN visitorslog vl ON vd.visitors_id = vl.visitors_id
 ORDER BY vl.created_at DESC;
 
 -- View for daily visitor statistics
 CREATE OR REPLACE VIEW daily_visitor_stats AS
 SELECT 
   DATE(vl.created_at) as visit_date,
-  COUNT(DISTINCT vl.visitorsID) as total_visitors,
-  COUNT(DISTINCT CASE WHEN vl.timeOut IS NOT NULL THEN vl.visitorsID END) as checked_out_visitors
+  COUNT(DISTINCT vl.visitors_id) as total_visitors,
+  COUNT(DISTINCT CASE WHEN vl.time_out IS NOT NULL THEN vl.visitors_id END) as checked_out_visitors
 FROM visitorslog vl
 GROUP BY DATE(vl.created_at)
 ORDER BY visit_date DESC;
@@ -146,10 +146,14 @@ ORDER BY visit_date DESC;
 -- ============================================================
 -- Migration Notes
 -- ============================================================
--- 1. Column names match the existing MySQL schema
--- 2. Timestamps are automatically managed
+-- 1. Column names are in snake_case following PostgreSQL conventions
+-- 2. Timestamps are automatically managed (created_at, updated_at)
 -- 3. Foreign keys are set with ON DELETE CASCADE/SET NULL
--- 4. JSON data (faculty_to_visit) is stored as TEXT
+-- 4. JSON data (faculty_to_visit) is stored as TEXT and parsed as JSON in application
 -- 5. All primary tables have indexes on frequently queried columns
 -- 6. Row Level Security (RLS) is optional - uncomment if needed
 -- 7. Default timezone in Supabase is UTC
+-- 8. id_image column stores FILENAME of image in Supabase Storage bucket 'visitor-ids'
+--    - Binary image files are stored in the 'visitor-ids' storage bucket
+--    - Database only stores the filename reference (e.g., 'VIS-20251129-0001.jpg')
+--    - Retrieve public URL: supabase.storage.from('visitor-ids').getPublicUrl(filename)

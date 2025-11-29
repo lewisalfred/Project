@@ -26,7 +26,7 @@ const Navbar = () => {
   };
 
   return (
-    <nav className="navbar navbar-expand-lg navbar-dark bg-primary shadow-sm">
+    <nav className="navbar navbar-expand-lg navbar-dark shadow-sm" style={{ background: '#1e3c72' }}>
       <div className="container-fluid">
         <a className="navbar-brand d-flex align-items-center gap-2" href="#">
           <i className="bi bi-shield-lock-fill fs-4"></i>

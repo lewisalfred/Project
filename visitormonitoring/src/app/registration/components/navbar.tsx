@@ -6,7 +6,7 @@ const Navbar = () => {
       <div className="container-fluid d-flex align-items-center">
         <a className="navbar-brand d-flex align-items-center gap-2" href="#" style={{ fontWeight: 700, fontSize: 32, color: '#2d5fff' }}>
           <img
-            src="/backgrounds/passlogo.png"
+            src="/backgrounds/Pangasinan_State_University_Logo.png"
             alt="GrandPass Logo"
             style={{ width: 48, height: 48, marginRight: 12 }}
           />

@@ -160,8 +160,9 @@ const Table = () => {
         background: '#fff',
         borderRadius: 22,
         boxShadow: '0 2px 16px #0001',
-        maxWidth: 1200, // widened from 900
-        margin: '32px auto',
+        width: 'calc(100% - 100px)',
+        maxWidth: '900px',
+        margin: '32px 40px',
         padding: '0 0 24px 0',
         border: 'none',
         textAlign: 'left',
@@ -177,8 +178,8 @@ const Table = () => {
           justifyContent: 'space-between'
         }}>
           <div style={{ display: 'flex', alignItems: 'center' }}>
-            <span style={{ marginRight: 12 }}>Professors</span>
-            <i className="bi bi-person-badge" style={{ color: '#22577A', fontSize: 20 }}></i>
+            <span style={{ marginRight: 12 }}>Employees</span>
+            <i className="bi bi-person-badge" style={{ color: '#f4d03f', fontSize: 20 }}></i>
           </div>
           <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
             <select

@@ -99,7 +99,7 @@ const EditModal: React.FC<EditModalProps> = ({ show, onClose, onSuccess, profess
       display: 'flex', alignItems: 'center', justifyContent: 'center',
     }}>
       <form onSubmit={handleUpdate} style={{ background: '#fff', borderRadius: 16, padding: 32, minWidth: 350, boxShadow: '0 2px 16px #0002', textAlign: 'center' }}>
-        <div style={{ fontWeight: 700, fontSize: 18, marginBottom: 16 }}>Edit Professor</div>
+        <div style={{ fontWeight: 700, fontSize: 18, marginBottom: 16, color: '#1e3c72' }}>Edit Professor</div>
         {error && <div style={{ color: 'red', marginBottom: 12 }}>{error}</div>}
         <div style={{ display: 'flex', flexDirection: 'column', gap: 12, marginBottom: 16 }}>
           <input className="form-control" name="first_name" value={form.first_name} onChange={handleInputChange} placeholder="First Name" />
@@ -117,7 +117,7 @@ const EditModal: React.FC<EditModalProps> = ({ show, onClose, onSuccess, profess
           </select>
         </div>
         <div style={{ display: 'flex', gap: 16, justifyContent: 'center' }}>
-          <button className="btn btn-primary" type="submit" disabled={loading} style={{ minWidth: 120 }}>
+          <button className="btn fw-bold" type="submit" disabled={loading} style={{ minWidth: 120, background: 'linear-gradient(135deg, #d4af37 0%, #f4d03f 100%)', color: '#1e3c72' }}>
             {loading ? 'Updating...' : 'Update'}
           </button>
           <button className="btn btn-secondary" type="button" onClick={onClose} disabled={loading} style={{ minWidth: 120 }}>
