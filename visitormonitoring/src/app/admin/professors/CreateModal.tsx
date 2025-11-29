@@ -1,9 +1,10 @@
 "use client";
 import React, { useState } from "react";
+import { supabase } from "@/lib/supabase";
 
 interface Department {
   id: number;
-  name: string;
+  department: string;
 }
 
 interface CreateModalProps {
@@ -45,13 +46,11 @@ const CreateModal: React.FC<CreateModalProps> = ({ show, onClose, onSuccess, dep
     setSubmitLoading(true);
     try {
       const payload = { ...form, department: Number(form.department) };
-      const res = await fetch('https://gleesome-feracious-noelia.ngrok-free.dev/api/professors', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.message || 'Failed to create professor');
+      const { error: err } = await supabase
+        .from('professors')
+        .insert([payload]);
+
+      if (err) throw err;
       setForm({ ...initialForm });
       onClose();
       onSuccess();
@@ -113,7 +112,7 @@ const CreateModal: React.FC<CreateModalProps> = ({ show, onClose, onSuccess, dep
                   >
                     <option value="">Select department</option>
                     {departments.map((dept) => (
-                      <option key={dept.id} value={dept.id}>{dept.name}</option>
+                      <option key={dept.id} value={dept.id}>{dept.department}</option>
                     ))}
                   </select>
                 </div>

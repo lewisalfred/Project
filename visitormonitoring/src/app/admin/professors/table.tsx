@@ -1,5 +1,6 @@
 "use client";
 import React, { useEffect, useState } from 'react';
+import { supabase } from '@/lib/supabase';
 import CreateModal from './CreateModal';
 import DeleteModal from './DeleteModal';
 import EditModal from './EditModal';
@@ -13,8 +14,8 @@ interface Professor {
   phone: string;
   email: string;
   position: string;
-  department: number; // office id
-  createdAt: string;
+  department: number;
+  created_at: string;
 }
 
 const Table = () => {
@@ -34,7 +35,7 @@ const Table = () => {
   });
   const [submitError, setSubmitError] = useState('');
   const [submitLoading, setSubmitLoading] = useState(false);
-  const [departments, setDepartments] = useState<{ id: number; name: string }[]>([]);
+  const [departments, setDepartments] = useState<{ id: number; department: string }[]>([]);
   const [departmentFilter, setDepartmentFilter] = useState('');
   const [showDeleteModal, setShowDeleteModal] = useState(false);
   const [deleteId, setDeleteId] = useState<number | null>(null);
@@ -48,47 +49,37 @@ const Table = () => {
     fetchDepartments();
   }, []);
 
-  const fetchProfessors = () => {
-    setLoading(true);
-    setError(null);
-    fetch('https://gleesome-feracious-noelia.ngrok-free.dev/api/professors', {
-      headers: { 'Accept': 'application/json', 'ngrok-skip-browser-warning': 'true' },
-    })
-      .then(async res => {
-        const text = await res.text();
-        if (!res.ok) throw new Error('Failed to fetch: ' + text);
-        if (text.trim().startsWith('<!DOCTYPE html>')) throw new Error('Received HTML instead of JSON. The backend may be down or the URL is incorrect.');
-        try {
-          return JSON.parse(text);
-        } catch {
-          throw new Error('Response is not valid JSON: ' + text);
-        }
-      })
-      .then((rows) => {
-        setData(Array.isArray(rows) ? rows : []);
-      })
-      .catch(err => setError(err.message))
-      .finally(() => setLoading(false));
+  const fetchProfessors = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const { data: professors, error: err } = await supabase
+        .from('professors')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (err) throw err;
+      setData(professors || []);
+    } catch (err: any) {
+      setError(err.message || 'Failed to fetch professors');
+    } finally {
+      setLoading(false);
+    }
   };
 
-  const fetchDepartments = () => {
-    fetch('https://gleesome-feracious-noelia.ngrok-free.dev/api/offices', {
-      headers: { 'Accept': 'application/json', 'ngrok-skip-browser-warning': 'true' },
-    })
-      .then(async res => {
-        const text = await res.text();
-        if (!res.ok) throw new Error('Failed to fetch: ' + text);
-        if (text.trim().startsWith('<!DOCTYPE html>')) throw new Error('Received HTML instead of JSON. The backend may be down or the URL is incorrect.');
-        try {
-          return JSON.parse(text);
-        } catch {
-          throw new Error('Response is not valid JSON: ' + text);
-        }
-      })
-      .then((rows) => {
-        setDepartments(Array.isArray(rows) ? rows.map((row: any) => ({ id: row.id, name: row.department || row.name || '' })) : []);
-      })
-      .catch(() => setDepartments([]));
+  const fetchDepartments = async () => {
+    try {
+      const { data: offices, error: err } = await supabase
+        .from('offices')
+        .select('*')
+        .order('department', { ascending: true });
+
+      if (err) throw err;
+      setDepartments(offices || []);
+    } catch (err: any) {
+      console.error('Failed to fetch departments:', err.message);
+      setDepartments([]);
+    }
   };
 
   const handleInputChange = (e: React.ChangeEvent<HTMLInputElement | HTMLSelectElement>) => {
@@ -107,15 +98,12 @@ const Table = () => {
     }
     setSubmitLoading(true);
     try {
-      // Convert department to number (id)
       const payload = { ...form, department: Number(form.department) };
-      const res = await fetch('https://gleesome-feracious-noelia.ngrok-free.dev/api/professors', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload)
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.message || 'Failed to create professor');
+      const { error: err } = await supabase
+        .from('professors')
+        .insert([payload]);
+
+      if (err) throw err;
       setShowModal(false);
       setForm({
         first_name: '',
@@ -140,14 +128,12 @@ const Table = () => {
     setDeleteLoading(true);
     setDeleteError('');
     try {
-      const res = await fetch(`https://gleesome-feracious-noelia.ngrok-free.dev/api/professors/${deleteId}`, {
-        method: 'DELETE',
-        headers: { 'Accept': 'application/json', 'ngrok-skip-browser-warning': 'true' },
-      });
-      if (!res.ok) {
-        const data = await res.json().catch(() => ({}));
-        throw new Error(data.message || 'Failed to delete');
-      }
+      const { error: err } = await supabase
+        .from('professors')
+        .delete()
+        .eq('id', deleteId);
+
+      if (err) throw err;
       setShowDeleteModal(false);
       setDeleteId(null);
       fetchProfessors();
@@ -203,7 +189,7 @@ const Table = () => {
             >
               <option value="">All Departments</option>
               {departments.map((dept) => (
-                <option key={dept.id} value={dept.id}>{dept.name}</option>
+                <option key={dept.id} value={dept.id}>{dept.department}</option>
               ))}
             </select>
             <button
@@ -255,8 +241,8 @@ const Table = () => {
                             <td style={{ padding: '14px 8px' }}>{row.phone}</td>
                             <td style={{ padding: '14px 8px' }}>{row.email}</td>
                             <td style={{ padding: '14px 8px' }}>{row.position}</td>
-                            <td style={{ padding: '14px 8px' }}>{dept ? dept.name : row.department}</td>
-                            <td style={{ padding: '14px 8px', color: '#bdbdbd', fontWeight: 500 }}>{row.createdAt ? new Date(row.createdAt).toLocaleString() : '-'}</td>
+                            <td style={{ padding: '14px 8px' }}>{dept ? dept.department : row.department}</td>
+                            <td style={{ padding: '14px 8px', color: '#bdbdbd', fontWeight: 500 }}>{row.created_at ? new Date(row.created_at).toLocaleString() : '-'}</td>
                             <td style={{ padding: '14px 8px' }}>
                               <div style={{ display: 'flex', flexDirection: 'row', gap: 8 }}>
                                 <button className="btn btn-sm btn-outline-primary" style={{ minWidth: 60 }} onClick={() => { setEditId(row.id); setShowEditModal(true); }}>Edit</button>

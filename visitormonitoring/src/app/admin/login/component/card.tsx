@@ -2,47 +2,54 @@
 import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import Image from 'next/image';
+import { supabase } from '@/lib/supabase';
 
 const LoginCard = () => {
-  const [username, setUsername] = useState('');
+  const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState('');
+  const [loading, setLoading] = useState(false);
   const router = useRouter();
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
+    setLoading(true);
     try {
-      const data = await login(username, password);
-      // If login is successful and token is set, redirect to dashboard
-      if (data.user && data.user.adminToken) {
+      const data = await login(email, password);
+      if (data.user) {
         router.replace('/admin/dashboard');
       }
     } catch (err: any) {
       setError(err.message);
+    } finally {
+      setLoading(false);
     }
   };
 
-  const login = async (username: string, password: string) => {
+  const login = async (email: string, password: string) => {
     try {
-      const res = await fetch('https://gleesome-feracious-noelia.ngrok-free.dev/api/login', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ username, password })
+      // Authenticate with Supabase using email and password
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: email,
+        password: password
       });
-      const data = await res.json();
-      if (!res.ok) {
-        throw new Error(data.message || 'Login failed');
+
+      if (error) {
+        throw new Error('Invalid email or password');
       }
-      // Store both adminToken and username as a JSON object in localStorage
-      if (data.user && data.user.adminToken) {
+
+      // Store session info in localStorage
+      if (data.session && data.user) {
         localStorage.setItem('adminAuth', JSON.stringify({
-          adminToken: data.user.adminToken,
-          username: data.user.username
+          token: data.session.access_token,
+          email: data.user.email,
+          userId: data.user.id
         }));
       }
-      return data;
+
+      return { user: data.user };
     } catch (err: any) {
       throw new Error(err.message || 'Login failed');
     }
@@ -63,19 +70,19 @@ const LoginCard = () => {
       <div className="d-flex flex-column align-items-center justify-content-center" style={{ minHeight: '80vh' }}>
         <h2 className="fw-bold mt-4" style={{ color: '#222', textAlign: 'center' }}>Sign in as an Admin!</h2>
         <div className="mb-2" style={{ color: '#bdbdbd', textAlign: 'center', fontWeight: 500 }}>
-          Enter your <span style={{ color: '#22577A' }}>username</span> and <span style={{ color: '#22577A' }}>password</span>
+          Enter your <span style={{ color: '#22577A' }}>email</span> and <span style={{ color: '#22577A' }}>password</span>
         </div>
           <div className="card shadow-lg p-4 mt-2 position-relative" style={{ borderRadius: 18, maxWidth: 320, width: '100%', background: '#fff', minHeight: 300, display: 'flex', flexDirection: 'column', justifyContent: 'flex-end' }}>
           <form onSubmit={handleSubmit} style={{ flex: 1, marginBottom: 20 }}>
             <div className="mb-3">
               <div className="input-group">
-                <span className="input-group-text bg-light border-0"><i className="bi bi-person" style={{ color: '#22577A' }}></i></span>
+                <span className="input-group-text bg-light border-0"><i className="bi bi-envelope" style={{ color: '#22577A' }}></i></span>
                 <input
-                  type="text"
+                  type="email"
                   className="form-control border-0 bg-light"
-                  placeholder="Username"
-                  value={username}
-                  onChange={e => setUsername(e.target.value)}
+                  placeholder="Email"
+                  value={email}
+                  onChange={e => setEmail(e.target.value)}
                   required
                   style={{ fontWeight: 500 }}
                 />
@@ -112,10 +119,10 @@ const LoginCard = () => {
             </div>
             <div className="mb-3 d-flex align-items-center">
               <input type="checkbox" className="form-check-input me-2" id="rememberMe" />
-              <label htmlFor="rememberMe" className="form-check-label" style={{ fontSize: 14 }}>Remeber my password</label>
+              <label htmlFor="rememberMe" className="form-check-label" style={{ fontSize: 14 }}>Remember my password</label>
             </div>
             {error && <div className="alert alert-danger d-flex align-items-center py-2" role="alert" style={{ fontSize: 14 }}><i className="bi bi-exclamation-triangle-fill me-2"></i>{error}</div>}
-            <button type="submit" className="btn w-100 fw-bold py-2" style={{ background: '#1877F2', color: '#fff', fontSize: 17, borderRadius: 7, boxShadow: '0 2px 8px #1877f233' }}>Login</button>
+            <button type="submit" disabled={loading} className="btn w-100 fw-bold py-2" style={{ background: '#1877F2', color: '#fff', fontSize: 17, borderRadius: 7, boxShadow: '0 2px 8px #1877f233', opacity: loading ? 0.6 : 1 }}>{loading ? 'Logging in...' : 'Login'}</button>
           </form>
           <div style={{ position: 'absolute', right: 10, bottom: 6, fontWeight: 700, color: '#222', opacity: 0.5, fontSize: 13, letterSpacing: 1, zIndex: 2, lineHeight: 1 }}>ADMIN</div>
         </div>

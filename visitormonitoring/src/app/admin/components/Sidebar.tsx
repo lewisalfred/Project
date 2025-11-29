@@ -1,6 +1,7 @@
 "use client";
 import Image from 'next/image';
 import { useRouter, usePathname } from 'next/navigation';
+import { supabase } from '@/lib/supabase';
 
 const Sidebar = () => {
   const router = useRouter();
@@ -9,11 +10,7 @@ const Sidebar = () => {
   const handleLogout = async (e: React.MouseEvent) => {
     e.preventDefault();
     try {
-      await fetch('https://gleesome-feracious-noelia.ngrok-free.dev/api/logout', {
-        method: 'POST',
-        credentials: 'include',
-        headers: { 'Content-Type': 'application/json' },
-      });
+      await supabase.auth.signOut();
       localStorage.removeItem('adminAuth');
       router.replace('/admin/login');
     } catch (err) {
@@ -25,6 +22,7 @@ const Sidebar = () => {
     { label: 'Overview', path: '/admin/dashboard' },
     { label: 'Manage Office', path: '/admin/offices' },
     { label: 'Manage Employee', path: '/admin/professors' },
+    { label: 'Admin Users', path: '/admin/users' },
   ];
 
   return (

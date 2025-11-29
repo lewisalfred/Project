@@ -1,12 +1,13 @@
+'use client';
 import React, { useEffect, useState } from 'react';
+import { supabase } from '@/lib/supabase';
 import DeleteModal from './modal';
 import EditModal from './editmodal';
 
 interface Office {
   id: number;
-  name: string;
-  description: string;
-  createdAt: string;
+  department: string;
+  created_at: string;
 }
 
 const Table = () => {
@@ -18,39 +19,30 @@ const Table = () => {
   const [submitError, setSubmitError] = useState('');
   const [submitLoading, setSubmitLoading] = useState(false);
   const [showDeleteModal, setShowDeleteModal] = useState(false);
-  const [deleteTarget, setDeleteTarget] = useState<{ id: number; name: string } | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<{ id: number; department: string } | null>(null);
   const [showEditModal, setShowEditModal] = useState(false);
-  const [editTarget, setEditTarget] = useState<{ id: number; name: string } | null>(null);
+  const [editTarget, setEditTarget] = useState<{ id: number; department: string } | null>(null);
 
   useEffect(() => {
     fetchOffices();
   }, []);
 
-  const fetchOffices = () => {
-    setLoading(true);
-    setError(null);
-    fetch('https://gleesome-feracious-noelia.ngrok-free.dev/api/offices', {
-      headers: { 'Accept': 'application/json', 'ngrok-skip-browser-warning': 'true' },
-    })
-      .then(async res => {
-        const text = await res.text();
-        if (!res.ok) throw new Error('Failed to fetch: ' + text);
-        if (text.trim().startsWith('<!DOCTYPE html>')) throw new Error('Received HTML instead of JSON. The backend may be down or the URL is incorrect.');
-        try {
-          return JSON.parse(text);
-        } catch {
-          throw new Error('Response is not valid JSON: ' + text);
-        }
-      })
-      .then((rows) => {
-        // Map department to name for compatibility
-        setData(Array.isArray(rows) ? rows.map((row: any) => ({
-          ...row,
-          name: row.department || row.name || '',
-        })) : []);
-      })
-      .catch(err => setError(err.message))
-      .finally(() => setLoading(false));
+  const fetchOffices = async () => {
+    try {
+      setLoading(true);
+      setError(null);
+      const { data: offices, error: err } = await supabase
+        .from('offices')
+        .select('*')
+        .order('created_at', { ascending: false });
+
+      if (err) throw err;
+      setData(offices || []);
+    } catch (err: any) {
+      setError(err.message || 'Failed to fetch offices');
+    } finally {
+      setLoading(false);
+    }
   };
 
   const handleCreateOffice = async (e: React.FormEvent) => {
@@ -62,13 +54,11 @@ const Table = () => {
     }
     setSubmitLoading(true);
     try {
-      const res = await fetch('https://buck-leading-pipefish.ngrok-free.app/api/offices', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ department: department.trim() })
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.message || 'Failed to create office');
+      const { error: err } = await supabase
+        .from('offices')
+        .insert([{ department: department.trim() }]);
+      
+      if (err) throw err;
       setShowModal(false);
       setDepartment('');
       fetchOffices();
@@ -81,14 +71,12 @@ const Table = () => {
 
   const handleDeleteOffice = async (id: number) => {
     try {
-      const res = await fetch(`https://buck-leading-pipefish.ngrok-free.app/api/offices/${id}`, {
-        method: 'DELETE',
-        headers: { 'Accept': 'application/json', 'ngrok-skip-browser-warning': 'true' },
-      });
-      if (!res.ok) {
-        const text = await res.text();
-        throw new Error(text || 'Failed to delete office');
-      }
+      const { error: err } = await supabase
+        .from('offices')
+        .delete()
+        .eq('id', id);
+      
+      if (err) throw err;
       setShowDeleteModal(false);
       setDeleteTarget(null);
       fetchOffices();
@@ -99,15 +87,12 @@ const Table = () => {
 
   const handleUpdateOffice = async (id: number, newName: string) => {
     try {
-      const res = await fetch(`https://buck-leading-pipefish.ngrok-free.app/api/offices/${id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json', 'ngrok-skip-browser-warning': 'true' },
-        body: JSON.stringify({ department: newName })
-      });
-      if (!res.ok) {
-        const text = await res.text();
-        throw new Error(text || 'Failed to update office');
-      }
+      const { error: err } = await supabase
+        .from('offices')
+        .update({ department: newName })
+        .eq('id', id);
+      
+      if (err) throw err;
       setShowEditModal(false);
       setEditTarget(null);
       fetchOffices();
@@ -176,8 +161,8 @@ const Table = () => {
                   <tbody>
                     {data.map((row) => (
                       <tr key={row.id} style={{ borderBottom: '1px solid #f0f0f0', transition: 'background 0.2s', background: 'none', textAlign: 'left' }}>
-                        <td style={{ padding: '14px 8px', color: '#22577A', fontWeight: 600, textAlign: 'left' }}>{row.name}</td>
-                        <td style={{ padding: '14px 8px', color: '#bdbdbd', fontWeight: 500, textAlign: 'left' }}>{row.createdAt ? new Date(row.createdAt).toLocaleString() : '-'}</td>
+                        <td style={{ padding: '14px 8px', color: '#22577A', fontWeight: 600, textAlign: 'left' }}>{row.department}</td>
+                        <td style={{ padding: '14px 8px', color: '#bdbdbd', fontWeight: 500, textAlign: 'left' }}>{row.created_at ? new Date(row.created_at).toLocaleString() : '-'}</td>
                         <td style={{ padding: '14px 8px', textAlign: 'left' }}>
                           <button className="btn btn-sm btn-outline-primary me-2" onClick={() => { setEditTarget(row); setShowEditModal(true); }}>Edit</button>
                           <button className="btn btn-sm btn-outline-danger" onClick={() => { setDeleteTarget(row); setShowDeleteModal(true); }}>Delete</button>
@@ -234,14 +219,14 @@ const Table = () => {
         show={showDeleteModal}
         onClose={() => { setShowDeleteModal(false); setDeleteTarget(null); }}
         onConfirm={() => deleteTarget && handleDeleteOffice(deleteTarget.id)}
-        officeName={deleteTarget?.name}
+        officeName={deleteTarget?.department}
       />
       {/* Modal for editing office */}
       <EditModal
         show={showEditModal}
         onClose={() => { setShowEditModal(false); setEditTarget(null); }}
         onUpdate={newName => editTarget && handleUpdateOffice(editTarget.id, newName)}
-        officeName={editTarget?.name}
+        officeName={editTarget?.department}
       />
     </div>
   );

@@ -1,4 +1,5 @@
 import React, { useState, useEffect } from 'react';
+import { supabase } from '@/lib/supabase';
 
 interface EditModalProps {
   show: boolean;
@@ -15,7 +16,7 @@ interface EditModalProps {
     position: string;
     department: number;
   };
-  departments: { id: number; name: string }[];
+  departments: { id: number; department: string }[];
 }
 
 const EditModal: React.FC<EditModalProps> = ({ show, onClose, onSuccess, professor, departments }) => {
@@ -75,13 +76,12 @@ const EditModal: React.FC<EditModalProps> = ({ show, onClose, onSuccess, profess
     setLoading(true);
     try {
       const payload = { ...form, department: Number(form.department) };
-      const res = await fetch(`https://gleesome-feracious-noelia.ngrok-free.dev/api/professors/${professor.id}`, {
-        method: 'PUT',
-        headers: { 'Content-Type': 'application/json', 'ngrok-skip-browser-warning': 'true' },
-        body: JSON.stringify(payload)
-      });
-      const data = await res.json();
-      if (!res.ok) throw new Error(data.message || 'Failed to update professor');
+      const { error: err } = await supabase
+        .from('professors')
+        .update(payload)
+        .eq('id', professor.id);
+
+      if (err) throw err;
       onSuccess();
       onClose();
     } catch (err: any) {
@@ -112,7 +112,7 @@ const EditModal: React.FC<EditModalProps> = ({ show, onClose, onSuccess, profess
           <select className="form-select" name="department" value={form.department} onChange={handleInputChange}>
             <option value="">Select Department</option>
             {departments.map((dept) => (
-              <option key={dept.id} value={dept.id}>{dept.name}</option>
+              <option key={dept.id} value={dept.id}>{dept.department}</option>
             ))}
           </select>
         </div>
